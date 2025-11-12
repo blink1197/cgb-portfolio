@@ -1,7 +1,8 @@
 <script setup>
 import { Notyf } from 'notyf';
 import 'notyf/notyf.min.css';
-import { ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+
 
 const notyf = new Notyf();
 
@@ -16,6 +17,12 @@ const message = ref('');
 const isLoading = ref(false);
 
 const submitForm = async () => {
+
+    if (!recaptchaToken.value) {
+        notyf.error("Pleasse verify that you are not a robot.")
+        return
+    }
+
     isLoading.value = true;
 
     try {
@@ -35,6 +42,8 @@ const submitForm = async () => {
         });
         const result = await response.json();
         if (result.success) {
+            console.log(result);
+
             name.value = '';
             email.value = '';
             message.value = '';
@@ -46,13 +55,64 @@ const submitForm = async () => {
 
     } finally {
         isLoading.value = false;
+        resetRecaptcha();
     }
 }
+
+const SITE_KEY = '6LfvAAosAAAAAFLLHuWPZr_YVZoP56TiZNPC48VS';
+const recaptchaContainer = ref(null);
+const recaptchaWidgetId = ref(null);
+const recaptchaToken = ref('');
+
+function onRecaptchaSuccess(token) {
+    recaptchaToken.value = token;
+}
+
+function onRecaptchaExpired() {
+    recaptchaToken.value = '';
+}
+
+function renderRecaptcha() {
+    if (!window.grecaptcha) {
+        console.error('recaptcha not loaded')
+        return
+    }
+
+    recaptchaWidgetId.value = window.grecaptcha.render(recaptchaContainer.value, {
+        sitekey: SITE_KEY,
+        size: 'normal',
+        callback: onRecaptchaSuccess,
+        'expired-callback': onRecaptchaExpired
+    })
+}
+
+function resetRecaptcha() {
+    if (recaptchaWidgetId.value !== null) {
+        window.grecaptcha.reset(recaptchaWidgetId.value)
+        recaptchaToken.value = '';
+    }
+}
+
+let interval = null;
+
+onMounted(() => {
+    interval = setInterval(() => {
+        if (window.grecaptcha && window.grecaptcha.render) {
+            renderRecaptcha();
+            clearInterval(interval);
+        }
+    }, 100);
+});
+
+onBeforeUnmount(() => {
+    clearInterval(interval);
+});
+
 </script>
 
 <template>
     <section class="container min-vh-75" id="contact">
-        <div class="row p-5 gy-5 mb-5">
+        <div class="row p-2 p-sm-5  gy-5 mb-5">
             <h1 id="section-title" class="text-center">Contact</h1>
             <p id="section-text" class="text-center mt-0">
                 Reach out and let's build something amazing together.
@@ -79,6 +139,9 @@ const submitForm = async () => {
                         <label for="message" class="form-label">Message</label>
                         <textarea class="form-control" id="message" rows="6" placeholder="Type in your message"
                             v-model="message" required></textarea>
+                    </div>
+                    <div class="d-flex justify-content-end mt-2 mb-2">
+                        <div ref="recaptchaContainer"></div>
                     </div>
                     <div class="d-flex align-items-center">
                         <div class="d-flex gap-3">
