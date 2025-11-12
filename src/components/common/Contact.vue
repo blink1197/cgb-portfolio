@@ -1,3 +1,55 @@
+<script setup>
+import { Notyf } from 'notyf';
+import 'notyf/notyf.min.css';
+import { ref } from 'vue';
+
+const notyf = new Notyf();
+
+const WEB3FORMS_ACCESS_KEY = "e9826933-3877-4f36-843c-bc514c2a708f";
+
+const subject = "New message from Portfolio Contact Form";
+
+const name = ref('');
+const email = ref('');
+const message = ref('');
+
+const isLoading = ref(false);
+
+const submitForm = async () => {
+    isLoading.value = true;
+
+    try {
+        const response = await fetch("https://api.web3forms.com/submit", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify({
+                access_key: WEB3FORMS_ACCESS_KEY,
+                subject: subject,
+                name: name.value,
+                email: email.value,
+                message: message.value,
+            }),
+        });
+        const result = await response.json();
+        if (result.success) {
+            name.value = '';
+            email.value = '';
+            message.value = '';
+            notyf.success("Message Sent!");
+        }
+    } catch (error) {
+        console.error(result)
+        notyf.error("Failed to send message");
+
+    } finally {
+        isLoading.value = false;
+    }
+}
+</script>
+
 <template>
     <section class="container min-vh-75" id="contact">
         <div class="row p-5 gy-5 mb-5">
@@ -12,19 +64,21 @@
                 </iframe>
             </div>
             <div class="col-md-5 mx-auto">
-                <form class="d-grid gap-3">
+                <form class="d-grid gap-3" @submit.prevent="submitForm">
                     <div class="mb-3">
                         <label for="name" class="form-label">Name</label>
-                        <input type="name" class="form-control" id="name" placeholder="Enter full name">
+                        <input type="name" class="form-control" id="name" placeholder="Enter full name" v-model="name"
+                            required>
                     </div>
                     <div class="mb-3">
                         <label for="email" class="form-label">Email address</label>
-                        <input type="email" class="form-control" id="email" placeholder="Enter valid email">
+                        <input type="email" class="form-control" id="email" placeholder="Enter valid email"
+                            v-model="email" required>
                     </div>
                     <div class="mb-3">
-                        <label for="message" class="form-label">Example textarea</label>
-                        <textarea class="form-control" id="message" rows="6"
-                            placeholder="Type in your message"></textarea>
+                        <label for="message" class="form-label">Message</label>
+                        <textarea class="form-control" id="message" rows="6" placeholder="Type in your message"
+                            v-model="message" required></textarea>
                     </div>
                     <div class="d-flex align-items-center">
                         <div class="d-flex gap-3">
@@ -38,8 +92,9 @@
                                 <i class="bi bi-linkedin text-white fs-5"></i>
                             </a>
                         </div>
-                        <button type="submit" class="btn ms-auto px-4 text-white border" data-bs-toggle="modal"
-                            data-bs-target="#exampleModal">Submit</button>
+                        <button type="submit" class="btn ms-auto px-4 text-white border" :disabled="isLoading">
+                            {{ isLoading ? 'Sending..' : 'Submit' }}
+                        </button>
                     </div>
                 </form>
             </div>
